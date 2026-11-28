@@ -1,0 +1,244 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { DEFAULT_API_URL } from './data/sucursales';
+import {
+  esDemorado24hs,
+  extraerInfoLogisticaExterna,
+  exportarMovimientosCSV,
+} from './utils/formatters';
+import Header from './components/Header';
+import KpiCards from './components/KpiCards';
+import FilterBar from './components/FilterBar';
+import MovimientoCard from './components/MovimientoCard';
+import RegistroTable from './components/RegistroTable';
+import ModalNuevoPedido from './components/ModalNuevoPedido';
+import ModalEditarPedido from './components/ModalEditarPedido';
+import ModalAccionEstado from './components/ModalAccionEstado';
+
+export default function App() {
+  const [apiUrl, setApiUrl] = useState(
+    () => localStorage.getItem('ambito_gas_url') || DEFAULT_API_URL
+  );
+  const [mostrarConfig, setMostrarConfig] = useState(false);
+  const [vista, setVista] = useState('TARJETAS');
+  const [movimientos, setMovimientos] = useState([]);
+  const [cargando, setCargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+
+  // Filtros
+  const [filtroLocalidad, setFiltroLocalidad] = useState('TODAS');
+  const [filtroSucursal, setFiltroSucursal] = useState('TODAS');
+  const [filtroEstado, setFiltroEstado] = useState('ACTIVOS');
+  const [filtroTransporte, setFiltroTransporte] = useState('TODOS');
+  const [busqueda, setBusqueda] = useState('');
+
+  // Modales
+  const [modalNuevo, setModalNuevo] = useState(false);
+  const [editModal, setEditModal] = useState(null);
+  const [accionModal, setAccionModal] = useState(null);
+
+  useEffect(() => {
+    document.title = 'Control de Tránsito y Remitos | Pinturerías Ámbito';
+  }, []);
+
+  const cargarDatos = async () => {
+    setCargando(true);
+    try {
+      const res = await fetch(apiUrl);
+      const json = await res.json();
+      if (json.status === 'ok') {
+        setMovimientos((json.data || []).reverse());
+      }
+    } catch (err) {
+      console.error('Error cargando datos:', err);
+      alert('No se pudo conectar con Google Sheets. Verificá la conexión.');
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => {
+    cargarDatos();
+  }, [apiUrl]);
+
+  const guardarUrlApi = (e) => {
+    e.preventDefault();
+    localStorage.setItem('ambito_gas_url', apiUrl.trim());
+    setMostrarConfig(false);
+    cargarDatos();
+  };
+
+  const handleCrearPedido = async (datosNuevo) => {
+    setGuardando(true);
+    try {
+      await fetch(apiUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'CREATE', ...datosNuevo }),
+      });
+      setModalNuevo(false);
+      await cargarDatos();
+    } catch (err) {
+      alert('Error al guardar el pedido en Sheets');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const handleGuardarEdicion = async (datosEditados) => {
+    setGuardando(true);
+    try {
+      await fetch(apiUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'EDIT_FULL', ...datosEditados }),
+      });
+      setEditModal(null);
+      await cargarDatos();
+    } catch (err) {
+      alert('Error al guardar los cambios en Sheets');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const handleActualizarEstado = async (datosEstado) => {
+    setGuardando(true);
+    try {
+      await fetch(apiUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'UPDATE_STATUS', ...datosEstado }),
+      });
+      setAccionModal(null);
+      await cargarDatos();
+    } catch (err) {
+      alert('Error al actualizar estado en Sheets');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const filtrados = useMemo(() => {
+    return movimientos.filter((m) => {
+      if (filtroLocalidad !== 'TODAS') {
+        const dest = String(m.Destino || '');
+        const orig = String(m.Origen || '');
+        if (!dest.includes(`(${filtroLocalidad})`) && !orig.includes(`(${filtroLocalidad})`)) {
+          return false;
+        }
+      }
+      if (filtroSucursal !== 'TODAS') {
+        if (m.Destino !== filtroSucursal && m.Origen !== filtroSucursal) return false;
+      }
+      if (filtroEstado === 'ACTIVOS') {
+        if (m.Estado === 'ENTREGADO' || m.Estado === 'RETIRADO_ORIGEN') return false;
+      } else if (filtroEstado !== 'TODOS') {
+        if (m.Estado !== filtroEstado) return false;
+      }
+      if (filtroTransporte !== 'TODOS') {
+        const logExt = extraerInfoLogisticaExterna(m);
+        if (filtroTransporte === 'EXTERNA' && !logExt.esExterna) return false;
+        if (filtroTransporte === 'PROPIO' && logExt.esExterna) return false;
+      }
+      if (busqueda.trim()) {
+        const q = busqueda.toLowerCase();
+        const texto = `${m.Nro_Venta_Web} ${m.Cliente} ${m.Nro_NP_ERP} ${m.Nro_Remito} ${m.Detalle_Producto} ${m.Destino} ${m.Observaciones}`.toLowerCase();
+        if (!texto.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [movimientos, filtroLocalidad, filtroSucursal, filtroEstado, filtroTransporte, busqueda]);
+
+  const kpis = useMemo(() => {
+    return {
+      pendientes: movimientos.filter((m) => m.Estado === 'PENDIENTE').length,
+      enTransito: movimientos.filter((m) => m.Estado === 'EN_TRANSITO').length,
+      demorados: movimientos.filter((m) => esDemorado24hs(m.Fecha_Despacho, m.Estado)).length,
+      listosRetiro: movimientos.filter((m) => m.Estado === 'RECIBIDO_OK').length,
+    };
+  }, [movimientos]);
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800">
+      <Header
+        vista={vista}
+        setVista={setVista}
+        setFiltroEstado={setFiltroEstado}
+        totalMovimientos={movimientos.length}
+        mostrarConfig={mostrarConfig}
+        setMostrarConfig={setMostrarConfig}
+        apiUrl={apiUrl}
+        setApiUrl={setApiUrl}
+        guardarUrlApi={guardarUrlApi}
+        cargarDatos={cargarDatos}
+        cargando={cargando}
+        abrirNuevoModal={() => setModalNuevo(true)}
+      />
+
+      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <KpiCards kpis={kpis} />
+
+        <FilterBar
+          busqueda={busqueda}
+          setBusqueda={setBusqueda}
+          filtroLocalidad={filtroLocalidad}
+          setFiltroLocalidad={setFiltroLocalidad}
+          filtroSucursal={filtroSucursal}
+          setFiltroSucursal={setFiltroSucursal}
+          filtroTransporte={filtroTransporte}
+          setFiltroTransporte={setFiltroTransporte}
+          filtroEstado={filtroEstado}
+          setFiltroEstado={setFiltroEstado}
+          vista={vista}
+          onExportarCSV={() => exportarMovimientosCSV(filtrados)}
+        />
+
+        {vista === 'TARJETAS' ? (
+          <div className="space-y-3">
+            {filtrados.length === 0 ? (
+              <div className="bg-white p-10 rounded-lg border border-slate-200 text-center text-slate-500 text-sm">
+                {cargando
+                  ? 'Cargando movimientos desde Google Sheets...'
+                  : 'No hay movimientos registrados con estos filtros. Tocá "+ Nueva Venta / Pedido" para cargar uno.'}
+              </div>
+            ) : (
+              filtrados.map((item) => (
+                <MovimientoCard
+                  key={item.ID_Unico}
+                  item={item}
+                  onEditar={(it) => setEditModal(it)}
+                  onAccion={(it, nuevoEstado) => setAccionModal({ item: it, nuevoEstado })}
+                />
+              ))
+            )}
+          </div>
+        ) : (
+          <RegistroTable filtrados={filtrados} onEditar={(it) => setEditModal(it)} />
+        )}
+      </main>
+
+      {modalNuevo && (
+        <ModalNuevoPedido
+          onClose={() => setModalNuevo(false)}
+          onGuardar={handleCrearPedido}
+          guardando={guardando}
+        />
+      )}
+
+      {editModal && (
+        <ModalEditarPedido
+          item={editModal}
+          onClose={() => setEditModal(null)}
+          onGuardar={handleGuardarEdicion}
+          guardando={guardando}
+        />
+      )}
+
+      {accionModal && (
+        <ModalAccionEstado
+          accionModal={accionModal}
+          onClose={() => setAccionModal(null)}
+          onConfirmar={handleActualizarEstado}
+          guardando={guardando}
+        />
+      )}
+    </div>
+  );
+}
