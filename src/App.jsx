@@ -16,6 +16,48 @@ import ModalNuevoPedido from './components/ModalNuevoPedido';
 import ModalEditarPedido from './components/ModalEditarPedido';
 import ModalAccionEstado from './components/ModalAccionEstado';
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMsg: error?.message || 'Error inesperado en la interfaz',
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-6">
+          <div className="bg-white border border-red-300 rounded-xl max-w-lg w-full p-6 space-y-4 shadow">
+            <h2 className="text-base font-bold text-red-700">
+              Se produjo un error de renderizado
+            </h2>
+            <p className="text-xs font-mono bg-red-50 text-red-900 p-3 rounded border border-red-200">
+              {this.state.errorMsg}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMsg: '' });
+                if (this.props.onReset) this.props.onReset();
+              }}
+              className="bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded"
+            >
+              Recuperar vista
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [apiUrl, setApiUrl] = useState(
     () => localStorage.getItem('ambito_gas_url') || DEFAULT_API_URL
@@ -130,7 +172,10 @@ export default function App() {
     }
   };
 
-  const nvsDuplicadas = useMemo(() => obtenerNvsDuplicadasSet(movimientos), [movimientos]);
+  const nvsDuplicadas = useMemo(
+    () => obtenerNvsDuplicadasSet(movimientos),
+    [movimientos]
+  );
 
   const filtrados = useMemo(() => {
     return movimientos.filter((m) => {
@@ -138,15 +183,20 @@ export default function App() {
       if (filtroLocalidad !== 'TODAS') {
         const dest = String(m.Destino || '');
         const orig = String(m.Origen || '');
-        if (!dest.includes(`(${filtroLocalidad})`) && !orig.includes(`(${filtroLocalidad})`)) {
+        if (
+          !dest.includes(`(${filtroLocalidad})`) &&
+          !orig.includes(`(${filtroLocalidad})`)
+        ) {
           return false;
         }
       }
       if (filtroSucursal !== 'TODAS') {
-        if (m.Destino !== filtroSucursal && m.Origen !== filtroSucursal) return false;
+        if (m.Destino !== filtroSucursal && m.Origen !== filtroSucursal)
+          return false;
       }
       if (filtroEstado === 'ACTIVOS') {
-        if (m.Estado === 'ENTREGADO' || m.Estado === 'RETIRADO_ORIGEN') return false;
+        if (m.Estado === 'ENTREGADO' || m.Estado === 'RETIRADO_ORIGEN')
+          return false;
       } else if (filtroEstado !== 'TODOS') {
         if (m.Estado !== filtroEstado) return false;
       }
@@ -157,127 +207,162 @@ export default function App() {
       }
       if (busqueda.trim()) {
         const q = busqueda.toLowerCase();
-        const texto =
-          `${m.Nro_Venta_Web || ''} ${m.Cliente || ''} ${m.Nro_NP_ERP || ''} ${m.Nro_Remito || ''} ${m.Detalle_Producto || ''} ${m.Destino || ''} ${m.Observaciones || ''}`.toLowerCase();
+        const texto = `${m.Nro_Venta_Web || ''} ${m.Cliente || ''} ${
+          m.Nro_NP_ERP || ''
+        } ${m.Nro_Remito || ''} ${m.Detalle_Producto || ''} ${
+          m.Destino || ''
+        } ${m.Observaciones || ''}`.toLowerCase();
         if (!texto.includes(q)) return false;
       }
       return true;
     });
-  }, [movimientos, filtroLocalidad, filtroSucursal, filtroEstado, filtroTransporte, busqueda]);
+  }, [
+    movimientos,
+    filtroLocalidad,
+    filtroSucursal,
+    filtroEstado,
+    filtroTransporte,
+    busqueda,
+  ]);
 
   const kpis = useMemo(() => {
     return {
       pendientes: movimientos.filter((m) => m.Estado === 'PENDIENTE').length,
       enTransito: movimientos.filter((m) => m.Estado === 'EN_TRANSITO').length,
-      demorados: movimientos.filter((m) => esDemorado24hs(m.Fecha_Despacho, m.Estado)).length,
+      demorados: movimientos.filter((m) =>
+        esDemorado24hs(m.Fecha_Despacho, m.Estado)
+      ).length,
       listosRetiro: movimientos.filter((m) => m.Estado === 'RECIBIDO_OK').length,
     };
   }, [movimientos]);
 
+  const abrirEdicionSegura = (it) => {
+    if (it && typeof it === 'object') {
+      setEditModal({ ...it });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800">
-      <Header
-        vista={vista}
-        setVista={setVista}
-        setFiltroEstado={setFiltroEstado}
-        totalMovimientos={movimientos.length}
-        sectorActivo={sectorActivo}
-        setSectorActivo={setSectorActivo}
-        mostrarConfig={mostrarConfig}
-        setMostrarConfig={setMostrarConfig}
-        apiUrl={apiUrl}
-        setApiUrl={setApiUrl}
-        guardarUrlApi={guardarUrlApi}
-        cargarDatos={cargarDatos}
-        cargando={cargando}
-        abrirNuevoModal={() => setModalNuevo(true)}
-      />
-
-      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        <KpiCards kpis={kpis} />
-
-        <FilterBar
-          busqueda={busqueda}
-          setBusqueda={setBusqueda}
-          filtroLocalidad={filtroLocalidad}
-          setFiltroLocalidad={setFiltroLocalidad}
-          filtroSucursal={filtroSucursal}
-          setFiltroSucursal={setFiltroSucursal}
-          filtroTransporte={filtroTransporte}
-          setFiltroTransporte={setFiltroTransporte}
-          filtroEstado={filtroEstado}
-          setFiltroEstado={setFiltroEstado}
+    <ErrorBoundary
+      onReset={() => {
+        setEditModal(null);
+        setAccionModal(null);
+        setModalNuevo(false);
+      }}
+    >
+      <div className="min-h-screen bg-slate-100 text-slate-800">
+        <Header
           vista={vista}
-          onExportarCSV={() => exportarMovimientosCSV(filtrados)}
+          setVista={setVista}
+          setFiltroEstado={setFiltroEstado}
+          totalMovimientos={movimientos.length}
+          sectorActivo={sectorActivo}
+          setSectorActivo={setSectorActivo}
+          mostrarConfig={mostrarConfig}
+          setMostrarConfig={setMostrarConfig}
+          apiUrl={apiUrl}
+          setApiUrl={setApiUrl}
+          guardarUrlApi={guardarUrlApi}
+          cargarDatos={cargarDatos}
+          cargando={cargando}
+          abrirNuevoModal={() => setModalNuevo(true)}
         />
 
-        {nvsDuplicadas.size > 0 && (
-          <div className="bg-red-50 border border-red-300 text-red-800 px-4 py-2.5 rounded-lg text-xs flex items-center justify-between">
-            <span>
-              <strong>⚠ Atención:</strong> Se detectaron{' '}
-              <strong>{nvsDuplicadas.size} Nota(s) de Venta repetida(s)</strong> en el sistema
-              (marcadas en rojo). Revisalas para evitar doble despacho.
-            </span>
-          </div>
-        )}
+        <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+          <KpiCards kpis={kpis} />
 
-        {vista === 'TARJETAS' ? (
-          <div className="space-y-3">
-            {filtrados.length === 0 ? (
-              <div className="bg-white p-10 rounded-lg border border-slate-200 text-center text-slate-500 text-sm">
-                {cargando
-                  ? 'Cargando movimientos desde Google Sheets...'
-                  : 'No hay movimientos registrados con estos filtros. Tocá "+ Nueva Venta / Pedido" para cargar uno.'}
-              </div>
-            ) : (
-              filtrados.map((item, idx) => (
-                <MovimientoCard
-                  key={item.ID_Unico || `${item.Nro_Venta_Web || 'item'}-${idx}`}
-                  item={item}
-                  esDuplicada={nvsDuplicadas.has(normalizarClaveNV(item.Nro_NP_ERP))}
-                  onEditar={(it) => setEditModal(it)}
-                  onAccion={(it, nuevoEstado) => setAccionModal({ item: it, nuevoEstado })}
-                />
-              ))
-            )}
-          </div>
-        ) : (
-          <RegistroTable
-            filtrados={filtrados}
-            nvsDuplicadas={nvsDuplicadas}
-            onEditar={(it) => setEditModal(it)}
+          <FilterBar
+            busqueda={busqueda}
+            setBusqueda={setBusqueda}
+            filtroLocalidad={filtroLocalidad}
+            setFiltroLocalidad={setFiltroLocalidad}
+            filtroSucursal={filtroSucursal}
+            setFiltroSucursal={setFiltroSucursal}
+            filtroTransporte={filtroTransporte}
+            setFiltroTransporte={setFiltroTransporte}
+            filtroEstado={filtroEstado}
+            setFiltroEstado={setFiltroEstado}
+            vista={vista}
+            onExportarCSV={() => exportarMovimientosCSV(filtrados)}
+          />
+
+          {nvsDuplicadas.size > 0 && (
+            <div className="bg-red-50 border border-red-300 text-red-800 px-4 py-2.5 rounded-lg text-xs flex items-center justify-between">
+              <span>
+                <strong>⚠ Atención:</strong> Se detectaron{' '}
+                <strong>{nvsDuplicadas.size} Nota(s) de Venta repetida(s)</strong>{' '}
+                en el sistema (marcadas en rojo). Revisalas para evitar doble
+                despacho.
+              </span>
+            </div>
+          )}
+
+          {vista === 'TARJETAS' ? (
+            <div className="space-y-3">
+              {filtrados.length === 0 ? (
+                <div className="bg-white p-10 rounded-lg border border-slate-200 text-center text-slate-500 text-sm">
+                  {cargando
+                    ? 'Cargando movimientos desde Google Sheets...'
+                    : 'No hay movimientos registrados con estos filtros. Tocá "+ Nueva Venta / Pedido" para cargar uno.'}
+                </div>
+              ) : (
+                filtrados.map((item, idx) => (
+                  <MovimientoCard
+                    key={item.ID_Unico || `${item.Nro_Venta_Web || 'item'}-${idx}`}
+                    item={item}
+                    esDuplicada={nvsDuplicadas.has(
+                      normalizarClaveNV(item.Nro_NP_ERP)
+                    )}
+                    onEditar={abrirEdicionSegura}
+                    onAccion={(it, nuevoEstado) =>
+                      it ? setAccionModal({ item: it, nuevoEstado }) : null
+                    }
+                  />
+                ))
+              )}
+            </div>
+          ) : (
+            <RegistroTable
+              filtrados={filtrados}
+              nvsDuplicadas={nvsDuplicadas}
+              onEditar={abrirEdicionSegura}
+            />
+          )}
+        </main>
+
+        {modalNuevo && (
+          <ModalNuevoPedido
+            movimientos={movimientos}
+            onClose={() => setModalNuevo(false)}
+            onGuardar={handleCrearPedido}
+            guardando={guardando}
           />
         )}
-      </main>
 
-      {modalNuevo && (
-        <ModalNuevoPedido
-          movimientos={movimientos}
-          onClose={() => setModalNuevo(false)}
-          onGuardar={handleCrearPedido}
-          guardando={guardando}
-        />
-      )}
+        {editModal &&
+          typeof editModal === 'object' &&
+          Boolean(editModal.ID_Unico || editModal.Nro_Venta_Web || editModal.Cliente) && (
+            <ModalEditarPedido
+              key={editModal.ID_Unico || editModal.Nro_NP_ERP || 'edit-modal'}
+              item={editModal}
+              sectorActivo={sectorActivo}
+              onClose={() => setEditModal(null)}
+              onGuardar={handleGuardarEdicion}
+              guardando={guardando}
+            />
+          )}
 
-      {editModal && (
-        <ModalEditarPedido
-          item={editModal}
-          sectorActivo={sectorActivo}
-          onClose={() => setEditModal(null)}
-          onGuardar={handleGuardarEdicion}
-          guardando={guardando}
-        />
-      )}
-
-      {accionModal && (
-        <ModalAccionEstado
-          accionModal={accionModal}
-          sectorActivo={sectorActivo}
-          onClose={() => setAccionModal(null)}
-          onConfirmar={handleActualizarEstado}
-          guardando={guardando}
-        />
-      )}
-    </div>
+        {accionModal && typeof accionModal === 'object' && accionModal.item && (
+          <ModalAccionEstado
+            key={`${accionModal.item.ID_Unico || 'acc'}-${accionModal.nuevoEstado}`}
+            accionModal={accionModal}
+            sectorActivo={sectorActivo}
+            onClose={() => setAccionModal(null)}
+            onConfirmar={handleActualizarEstado}
+            guardando={guardando}
+          />
+        )}
+      </div>
+    </ErrorBoundary>
   );
 }

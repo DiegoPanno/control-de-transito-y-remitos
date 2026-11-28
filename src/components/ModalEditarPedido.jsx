@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CANALES_VENTA,
   SUCURSALES_DATA,
@@ -11,35 +11,55 @@ import {
   limpiarTagLogisticaObs,
 } from '../utils/formatters';
 
-export default function ModalEditarPedido({
-  item,
-  sectorActivo = '',
-  onClose,
-  onGuardar,
-  guardando,
-}) {
-  if (!item || typeof item !== 'object') return null;
+export default function ModalEditarPedido(props) {
+  const item = props?.item && typeof props.item === 'object' ? props.item : null;
+  const sectorActivo = props?.sectorActivo || '';
+  const onClose = props?.onClose;
+  const onGuardar = props?.onGuardar;
+  const guardando = Boolean(props?.guardando);
 
-  const { canal, numero } = separarCanalYNumero(item.Nro_Venta_Web);
-  const logExt = extraerInfoLogisticaExterna(item);
-
-  const [editCanal, setEditCanal] = useState(canal);
-  const [editTipoTransporte, setEditTipoTransporte] = useState(
-    logExt.esExterna ? 'EXTERNA' : 'PROPIO'
-  );
-  const [editDetalleTransporte, setEditDetalleTransporte] = useState(logExt.detalle);
+  const [editCanal, setEditCanal] = useState('WEB');
+  const [editTipoTransporte, setEditTipoTransporte] = useState('PROPIO');
+  const [editDetalleTransporte, setEditDetalleTransporte] = useState('');
   const [sectorEditor, setSectorEditor] = useState(sectorActivo);
   const [editForm, setEditForm] = useState({
-    nroVentaWeb: numero,
-    nroNpErp: item.Nro_NP_ERP || '',
-    cliente: item.Cliente || '',
-    detalleProducto: item.Detalle_Producto || '',
-    cantidadBultos: Number(item.Cantidad_Bultos) || 1,
-    origen: item.Origen || '[640] Depósito Mar del Plata (Mar del Plata)',
-    destino: item.Destino || '[804] Alberti (Mar del Plata)',
-    nroRemito: item.Nro_Remito || '',
-    observaciones: limpiarTagLogisticaObs(item.Observaciones),
+    nroVentaWeb: '',
+    nroNpErp: '',
+    cliente: '',
+    detalleProducto: '',
+    cantidadBultos: 1,
+    origen: '[640] Depósito Mar del Plata (Mar del Plata)',
+    destino: '[804] Alberti (Mar del Plata)',
+    nroRemito: '',
+    observaciones: '',
   });
+
+  useEffect(() => {
+    if (!item) return;
+    const rawVenta = typeof item.Nro_Venta_Web === 'string' ? item.Nro_Venta_Web : '';
+    const { canal, numero } = separarCanalYNumero(rawVenta);
+    const logExt = extraerInfoLogisticaExterna(item);
+
+    setEditCanal(canal || 'WEB');
+    setEditTipoTransporte(logExt?.esExterna ? 'EXTERNA' : 'PROPIO');
+    setEditDetalleTransporte(logExt?.detalle || '');
+    setSectorEditor(sectorActivo || '');
+    setEditForm({
+      nroVentaWeb: numero || '',
+      nroNpErp: item.Nro_NP_ERP || '',
+      cliente: item.Cliente || '',
+      detalleProducto: item.Detalle_Producto || '',
+      cantidadBultos: Number(item.Cantidad_Bultos) || 1,
+      origen: item.Origen || '[640] Depósito Mar del Plata (Mar del Plata)',
+      destino: item.Destino || '[804] Alberti (Mar del Plata)',
+      nroRemito: item.Nro_Remito || '',
+      observaciones: limpiarTagLogisticaObs(item.Observaciones || ''),
+    });
+  }, [item, sectorActivo]);
+
+  if (!item) {
+    return null;
+  }
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -49,7 +69,9 @@ export default function ModalEditarPedido({
 
     const tagLogistica =
       editTipoTransporte === 'EXTERNA'
-        ? `[Logística Externa${editDetalleTransporte.trim() ? `: ${editDetalleTransporte.trim()}` : ''}]`
+        ? `[Logística Externa${
+            editDetalleTransporte.trim() ? `: ${editDetalleTransporte.trim()}` : ''
+          }]`
         : '';
 
     const fechaHora = new Date().toLocaleString('es-AR', {
@@ -63,16 +85,22 @@ export default function ModalEditarPedido({
       ? `[Editado por ${sectorEditor.trim()} · ${fechaHora}]`
       : `[Editado · ${fechaHora}]`;
 
-    const obsConTransporte = [editForm.observaciones.trim(), tagLogistica, selloEdicion]
+    const obsConTransporte = [
+      editForm.observaciones.trim(),
+      tagLogistica,
+      selloEdicion,
+    ]
       .filter(Boolean)
       .join(' | ');
 
-    onGuardar({
-      idUnico: item.ID_Unico,
-      ...editForm,
-      nroVentaWeb: refCompleta,
-      observaciones: obsConTransporte,
-    });
+    if (typeof onGuardar === 'function') {
+      onGuardar({
+        idUnico: item.ID_Unico || '',
+        ...editForm,
+        nroVentaWeb: refCompleta,
+        observaciones: obsConTransporte,
+      });
+    }
   };
 
   const editCanalObj = CANALES_VENTA.find((c) => c.id === editCanal) || CANALES_VENTA[0];
