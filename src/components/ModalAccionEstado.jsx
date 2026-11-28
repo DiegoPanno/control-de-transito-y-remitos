@@ -8,7 +8,11 @@ export default function ModalAccionEstado({
   onConfirmar,
   guardando,
 }) {
-  const { item, nuevoEstado } = accionModal;
+  const item = accionModal?.item;
+  const nuevoEstado = accionModal?.nuevoEstado || 'EN_TRANSITO';
+
+  if (!item) return null;
+
   const logExt = extraerInfoLogisticaExterna(item);
 
   const [nroRemitoInput, setNroRemitoInput] = useState(item.Nro_Remito || '');
@@ -47,8 +51,8 @@ export default function ModalAccionEstado({
           {nuevoEstado === 'RETIRADO_ORIGEN' && 'Bloquear por Retiro Anticipado'}
         </h2>
         <p className="text-xs text-slate-500">
-          Pedido <strong>{item.Nro_Venta_Web}</strong> ({item.Cliente}) — {item.Cantidad_Bultos}x{' '}
-          {item.Detalle_Producto}
+          Pedido <strong>{item.Nro_Venta_Web || 'Sin número'}</strong> ({item.Cliente || 'Sin cliente'}) —{' '}
+          {item.Cantidad_Bultos || 1}x {item.Detalle_Producto || ''}
         </p>
 
         {nuevoEstado === 'EN_TRANSITO' && (
