@@ -64,7 +64,6 @@ function parsearPreseaDesdeTexto(fullText) {
     if (artMatch) {
       const cod = artMatch[1];
       const desc = artMatch[2].trim();
-      // Ignorar código de flete / envío e-commerce
       if (cod === '88888889' || /entrega e-commerce/i.test(desc)) continue;
       const cant = Math.round(parseFloat(artMatch[3])) || 1;
       articulos.push(`${cant}x [${cod}] ${desc}`);
@@ -118,6 +117,61 @@ function parsearPreseaDesdeTexto(fullText) {
     canalDetectado,
     origen,
     destino,
+  };
+}
+
+function parsearEtiquetaAmbaFlexDesdeTexto(fullText) {
+  // OrderExt: #324KKQWYZERG o #324KKQWYZERG(2)
+  const orderExtMatch = fullText.match(/OrderExt:\s*(#[A-Z0-9_-]+)/i);
+  const nroVenta = orderExtMatch ? orderExtMatch[1].trim() : '';
+
+  // Cantidad de etiquetas/bultos en el PDF
+  const bultosCount = (fullText.match(/OrderExt:\s*#/gi) || []).length;
+
+  // Destinatario
+  const destMatch = fullText.match(/Destinatario:\s*([^\n]+)/i);
+  const cliente = destMatch ? destMatch[1].trim() : '';
+
+  // Dirección y CP
+  const dirMatch = fullText.match(/Direcci[oó]n:\s*([^\n]+(?:\n[^\n]+)?)/i);
+  const dirRaw = dirMatch ? dirMatch[1].replace(/\s+/g, ' ').trim() : '';
+  const direccion = dirRaw.split('CP:')[0].trim();
+
+  const cpMatch = fullText.match(/CP:\s*(\d{4})/i);
+  const cp = cpMatch ? cpMatch[1] : '';
+
+  const telMatch = fullText.match(/Tel\.?:\s*(\d{8,12})/i);
+  const telefono = telMatch ? telMatch[1] : '';
+
+  const puertaPisoMatch = fullText.match(/(Puerta:\s*[^\n]+)/i);
+  const puertaPiso = puertaPisoMatch ? puertaPisoMatch[1].trim() : '';
+
+  // Referencia entre calles tras "---"
+  const refMatch = fullText.match(/---\s*([^\n]+(?:\n[^\n]+)?)/);
+  const referencia = refMatch ? refMatch[1].replace(/\s+/g, ' ').trim() : '';
+
+  const saleDeGarin = /Garin|Calle 26 774/i.test(fullText);
+
+  const obsCompleta = [
+    direccion ? `Domicilio: ${direccion}${cp ? ` (CP ${cp})` : ''}` : '',
+    puertaPiso,
+    telefono ? `Tel: ${telefono}` : '',
+    referencia ? `Ref: ${referencia}` : '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
+  return {
+    tipo: 'ETIQUETA_AMBAFLEX',
+    canalDetectado: 'WEB',
+    nroVenta,
+    cliente,
+    cantidadBultos: bultosCount || 1,
+    observaciones: obsCompleta,
+    esLogisticaExterna: true,
+    detalleTransporte: 'AMBAFLEX',
+    origen: saleDeGarin ? '[600] Depósito Garín (AMBA)' : null,
+    destino: DESTINO_DOMICILIO,
   };
 }
 
@@ -184,15 +238,12 @@ function parsearEtiquetaFlexitDesdeTexto(fullText) {
 }
 
 function parsearEtiquetaCorreoArgentinoDesdeTexto(fullText) {
-  // ID EXTERNO: BPR-1679398927019-03
   const idExtMatch = fullText.match(/ID EXTERNO\s*(?:\n\s*)?([A-Z0-9-]+)/i);
   const idExterno = idExtMatch ? idExtMatch[1].trim() : '';
 
-  // Tracking Correo Argentino: T&T HC580848644AR
   const ttMatch = fullText.match(/T&T\s+([A-Z]{2}\d{9}AR)/i) || fullText.match(/\b([A-Z]{2}\d{9}AR)\b/);
   const tracking = ttMatch ? ttMatch[1].trim() : '';
 
-  // Destinatario
   const destMatch = fullText.match(/DESTINATARIO\s*(?:\n\s*)?([^\n]+)/i);
   const cliente = destMatch ? destMatch[1].trim() : '';
 
@@ -213,7 +264,6 @@ function parsearEtiquetaCorreoArgentinoDesdeTexto(fullText) {
   };
 }
 
-// Procesa 1 o varios PDFs juntos (Nota de Venta Presea + Etiqueta Flexit o Correo Argentino)
 export async function procesarArchivosPdf(fileList) {
   const resultado = {
     archivosLeidos: [],
@@ -244,6 +294,17 @@ export async function procesarArchivosPdf(fileList) {
       if (!resultado.canalDetectado) resultado.canalDetectado = nv.canalDetectado;
       if (!resultado.origen && nv.origen) resultado.origen = nv.origen;
       if (!resultado.destino && nv.destino) resultado.destino = nv.destino;
+    } else if (/OrderExt:|Flex\s*-\s*Residencial|Garin/i.test(fullText)) {
+      const af = parsearEtiquetaAmbaFlexDesdeTexto(fullText);
+      resultado.canalDetectado = 'WEB';
+      if (af.nroVenta) resultado.nroVenta = af.nroVenta;
+      if (af.cliente && !resultado.cliente) resultado.cliente = af.cliente;
+      if (!resultado.cantidadBultos) resultado.cantidadBultos = af.cantidadBultos;
+      if (af.observaciones) resultado.observaciones.push(af.observaciones);
+      resultado.esLogisticaExterna = true;
+      resultado.detalleTransporte = af.detalleTransporte;
+      if (af.origen) resultado.origen = af.origen;
+      resultado.destino = af.destino;
     } else if (/Correo\s*Argentino|PAQ\.AR/i.test(fullText)) {
       const ca = parsearEtiquetaCorreoArgentinoDesdeTexto(fullText);
       resultado.canalDetectado = ca.canalDetectado;
