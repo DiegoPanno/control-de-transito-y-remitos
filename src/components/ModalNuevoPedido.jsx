@@ -54,25 +54,54 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
       setArchivosLeidos((prev) => [...new Set([...prev, ...parsed.archivosLeidos])]);
 
       if (parsed.canalDetectado) setCanalVenta(parsed.canalDetectado);
+
+      if (parsed.retiraEnDeposito) {
+        const depDestino =
+          parsed.destino || parsed.origen || '[640] Depósito Mar del Plata (Mar del Plata)';
+        setTipoTransporte('PROPIO');
+        setDetalleTransporte('');
+        setForm((prev) => ({
+          ...prev,
+          nroVentaWeb: parsed.nroVenta || prev.nroVentaWeb,
+          nroNpErp: parsed.nroNV || prev.nroNpErp,
+          cliente: parsed.cliente || prev.cliente,
+          detalleProducto: parsed.detalleProducto || prev.detalleProducto,
+          cantidadBultos: parsed.cantidadBultos || prev.cantidadBultos,
+          origen: parsed.origen || depDestino,
+          destino: depDestino,
+          observaciones:
+            parsed.observaciones.length > 0
+              ? [prev.observaciones, ...parsed.observaciones].filter(Boolean).join(' | ')
+              : prev.observaciones,
+        }));
+        return;
+      }
+
       if (parsed.esLogisticaExterna) {
         setTipoTransporte('EXTERNA');
         setDetalleTransporte(parsed.detalleTransporte || 'FLEXIT');
       }
 
-      setForm((prev) => ({
-        ...prev,
-        nroVentaWeb: parsed.nroVenta || prev.nroVentaWeb,
-        nroNpErp: parsed.nroNV || prev.nroNpErp,
-        cliente: parsed.cliente || prev.cliente,
-        detalleProducto: parsed.detalleProducto || prev.detalleProducto,
-        cantidadBultos: parsed.cantidadBultos || prev.cantidadBultos,
-        origen: parsed.origen || prev.origen,
-        destino: parsed.destino || prev.destino,
-        observaciones:
-          parsed.observaciones.length > 0
-            ? [prev.observaciones, ...parsed.observaciones].filter(Boolean).join(' | ')
-            : prev.observaciones,
-      }));
+      setForm((prev) => {
+        let siguienteDestino = parsed.destino || prev.destino;
+        if (!parsed.destino && !parsed.esLogisticaExterna && prev.destino === DESTINO_DOMICILIO) {
+          siguienteDestino = '[804] Alberti (Mar del Plata)';
+        }
+        return {
+          ...prev,
+          nroVentaWeb: parsed.nroVenta || prev.nroVentaWeb,
+          nroNpErp: parsed.nroNV || prev.nroNpErp,
+          cliente: parsed.cliente || prev.cliente,
+          detalleProducto: parsed.detalleProducto || prev.detalleProducto,
+          cantidadBultos: parsed.cantidadBultos || prev.cantidadBultos,
+          origen: parsed.origen || prev.origen,
+          destino: siguienteDestino,
+          observaciones:
+            parsed.observaciones.length > 0
+              ? [prev.observaciones, ...parsed.observaciones].filter(Boolean).join(' | ')
+              : prev.observaciones,
+        };
+      });
     } catch (err) {
       console.error('Error leyendo PDFs:', err);
       alert('No se pudo leer alguno de los PDFs. Podés completar los datos manualmente.');
@@ -89,7 +118,7 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
       const confirmar = window.confirm(
         `⚠ ATENCIÓN: Ya existe ${duplicadosDetectados.length} registro(s) con esta Nota de Venta o N° de Venta:\n\n` +
           `• ${primero.Nro_Venta_Web} | NV: ${primero.Nro_NP_ERP || 'S/N'} | Cliente: ${primero.Cliente}\n` +
-          `• Estado actual: ${(ESTADOS_CONFIG[primero.Estado]?.label || primero.Estado)} (${primero.Destino})\n\n` +
+          `• Estado actual: ${ESTADOS_CONFIG[primero.Estado]?.label || primero.Estado} (${primero.Destino})\n\n` +
           `¿Estás seguro de que querés cargarlo igual como un nuevo registro?`
       );
       if (!confirmar) return;
@@ -99,8 +128,13 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
       ? `${canalVenta}: ${form.nroVentaWeb.trim()}`
       : `${canalVenta}: S/N`;
 
+    const esRetiroDeposito =
+      form.destino.includes('[640]') ||
+      form.destino.includes('[600]') ||
+      form.destino.includes('[630]');
+
     const tagLogistica =
-      tipoTransporte === 'EXTERNA'
+      tipoTransporte === 'EXTERNA' && !esRetiroDeposito
         ? `[Logística Externa${detalleTransporte.trim() ? `: ${detalleTransporte.trim()}` : ''}]`
         : '';
     const obsFinal = [form.observaciones.trim(), tagLogistica].filter(Boolean).join(' | ');
@@ -151,7 +185,7 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
               : '📄 Subí o arrastrá acá la Nota de Venta (Presea) y/o Etiqueta Flexit (juntos o por separado)'}
           </p>
           <p className="text-[11px] text-amber-700 mt-0.5">
-            Detecta automáticamente Venta Web, NV, Cliente, Artículos, Domicilio y Logística Externa
+            Detecta automáticamente Venta Web, NV, Cliente, Artículos, Retiro en Depósito y Logística Externa
           </p>
         </label>
 
@@ -162,7 +196,11 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
               <span>🚨 ALERTA: NOTA DE VENTA O PEDIDO REPETIDO</span>
             </p>
             <p className="text-[11px] text-red-700">
-              Ya existe {duplicadosDetectados.length === 1 ? 'un registro cargado' : `${duplicadosDetectados.length} registros cargados`} con este mismo número:
+              Ya existe{' '}
+              {duplicadosDetectados.length === 1
+                ? 'un registro cargado'
+                : `${duplicadosDetectados.length} registros cargados`}{' '}
+              con este mismo número:
             </p>
             <div className="space-y-1 pt-1">
               {duplicadosDetectados.map((dup) => (
@@ -342,13 +380,26 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
               onChange={(e) => setForm({ ...form, destino: e.target.value })}
               className="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white"
             >
+              <optgroup label="Retiro en Depósito (Manual)">
+                {SUCURSALES_DATA.filter(
+                  (s) => s.zona === 'Depósito' || s.codigo === '630'
+                ).map((s) => {
+                  const lbl = formatSucursalLabel(s);
+                  return (
+                    <option key={`ret-${s.codigo}`} value={lbl}>
+                      Retiro en {lbl}
+                    </option>
+                  );
+                })}
+              </optgroup>
               <optgroup label="Envío Directo">
                 <option value={DESTINO_DOMICILIO}>{DESTINO_DOMICILIO}</option>
               </optgroup>
               {['Mar del Plata', 'AMBA', 'Interior'].map((grupo) => (
                 <optgroup key={grupo} label={grupo}>
                   {SUCURSALES_DATA.filter(
-                    (s) => s.localidad === grupo && s.zona !== 'Depósito' && s.codigo !== '630'
+                    (s) =>
+                      s.localidad === grupo && s.zona !== 'Depósito' && s.codigo !== '630'
                   ).map((s) => {
                     const lbl = formatSucursalLabel(s);
                     return (
@@ -369,7 +420,7 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimi
           </label>
           <input
             type="text"
-            placeholder="Ej: Av Militar 3179 - Entre Juan Jose Paso y Castelli"
+            placeholder="Ej: retira por deposito, vta ivan"
             value={form.observaciones}
             onChange={(e) => setForm({ ...form, observaciones: e.target.value })}
             className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
