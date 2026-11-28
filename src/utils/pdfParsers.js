@@ -60,10 +60,12 @@ function parsearPreseaDesdeTexto(fullText) {
   let totalBultos = 0;
 
   for (const linea of lineas) {
-    const artMatch = linea.match(/^(\d{4,6})\s+(.+?)\s+(\d+\.\d{2})\s+[\d.,]+/);
+    const artMatch = linea.match(/^(\d{4,8})\s+(.+?)\s+(\d+\.\d{2})\s+[\d.,]+/);
     if (artMatch) {
       const cod = artMatch[1];
       const desc = artMatch[2].trim();
+      // Ignorar código de flete / envío e-commerce
+      if (cod === '88888889' || /entrega e-commerce/i.test(desc)) continue;
       const cant = Math.round(parseFloat(artMatch[3])) || 1;
       articulos.push(`${cant}x [${cod}] ${desc}`);
       totalBultos += cant;
@@ -120,32 +122,33 @@ function parsearPreseaDesdeTexto(fullText) {
 }
 
 function parsearEtiquetaFlexitDesdeTexto(fullText) {
-  // Venta: #317 OBPXSJAYW
   const ventaMatch = fullText.match(/Venta:\s*(#[A-Z0-9\s-]+?)(?=\n|Envio:|Rte\.|FLEXIT|flexit)/i);
   const nroVenta = ventaMatch ? ventaMatch[1].trim() : '';
 
-  // Localidad / Partido en mayúsculas (ej: CIUDADELA, TRES DE...)
   const locMatch = fullText.match(/^([A-ZÁÉÍÓÚÑ\s]{4,},\s*[A-ZÁÉÍÓÚÑ\s.]+)$/m);
   const localidad = locMatch ? locMatch[1].trim() : '';
 
-  // Dirección (ej: Av Militar 3179 Piso Pb Dpto Pb CP: 1702)
   const dirMatch = fullText.match(/([^\n]+CP:\s*\d{4})/i);
   const direccion = dirMatch ? dirMatch[1].trim() : '';
 
-  // Teléfono (10-11 dígitos)
   const telMatch = fullText.match(/\b(11\d{8}|\d{10,11})\b/);
   const telefono = telMatch ? telMatch[1] : '';
 
-  // Cantidad de etiquetas (cada bloque de "Venta:" representa 1 bulto etiquetado)
   const etiquetasCount = (fullText.match(/Venta:\s*#/gi) || []).length;
 
-  // Cliente: suele estar justo arriba del teléfono
   let cliente = '';
-  const lines = fullText.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = fullText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   for (let i = 0; i < lines.length; i++) {
     if (telefono && lines[i].includes(telefono) && i > 0) {
       const candidato = lines[i - 1];
-      if (!candidato.includes('CIUDADELA') && !candidato.includes('FLEXIT') && !candidato.includes('CP:')) {
+      if (
+        !candidato.includes('CIUDADELA') &&
+        !candidato.includes('FLEXIT') &&
+        !candidato.includes('CP:')
+      ) {
         cliente = candidato;
         break;
       }
@@ -164,7 +167,6 @@ function parsearEtiquetaFlexitDesdeTexto(fullText) {
     .filter(Boolean)
     .join(' | ');
 
-  // Si es CP 1xxx (AMBA/CABA), el origen habitual es Garín [600]
   const esAmba = /CP:\s*1\d{3}/.test(direccion);
 
   return {
@@ -181,7 +183,37 @@ function parsearEtiquetaFlexitDesdeTexto(fullText) {
   };
 }
 
-// Procesa 1 o varios PDFs juntos (ej: Nota de Venta Presea + Etiqueta Flexit)
+function parsearEtiquetaCorreoArgentinoDesdeTexto(fullText) {
+  // ID EXTERNO: BPR-1679398927019-03
+  const idExtMatch = fullText.match(/ID EXTERNO\s*(?:\n\s*)?([A-Z0-9-]+)/i);
+  const idExterno = idExtMatch ? idExtMatch[1].trim() : '';
+
+  // Tracking Correo Argentino: T&T HC580848644AR
+  const ttMatch = fullText.match(/T&T\s+([A-Z]{2}\d{9}AR)/i) || fullText.match(/\b([A-Z]{2}\d{9}AR)\b/);
+  const tracking = ttMatch ? ttMatch[1].trim() : '';
+
+  // Destinatario
+  const destMatch = fullText.match(/DESTINATARIO\s*(?:\n\s*)?([^\n]+)/i);
+  const cliente = destMatch ? destMatch[1].trim() : '';
+
+  const esBapro = /^BPR-/i.test(idExterno);
+  const saleDeMdp = /Mar Del Plata|CP:\s*7600/i.test(fullText);
+
+  return {
+    tipo: 'ETIQUETA_CORREO',
+    canalDetectado: esBapro ? 'BAPRO' : 'WEB',
+    nroVenta: idExterno || tracking,
+    cliente,
+    cantidadBultos: 1,
+    observaciones: tracking ? `Tracking Correo Argentino: ${tracking}` : '',
+    esLogisticaExterna: true,
+    detalleTransporte: tracking ? `CORREO ARGENTINO (${tracking})` : 'CORREO ARGENTINO',
+    origen: saleDeMdp ? '[640] Depósito Mar del Plata (Mar del Plata)' : null,
+    destino: DESTINO_DOMICILIO,
+  };
+}
+
+// Procesa 1 o varios PDFs juntos (Nota de Venta Presea + Etiqueta Flexit o Correo Argentino)
 export async function procesarArchivosPdf(fileList) {
   const resultado = {
     archivosLeidos: [],
@@ -212,6 +244,17 @@ export async function procesarArchivosPdf(fileList) {
       if (!resultado.canalDetectado) resultado.canalDetectado = nv.canalDetectado;
       if (!resultado.origen && nv.origen) resultado.origen = nv.origen;
       if (!resultado.destino && nv.destino) resultado.destino = nv.destino;
+    } else if (/Correo\s*Argentino|PAQ\.AR/i.test(fullText)) {
+      const ca = parsearEtiquetaCorreoArgentinoDesdeTexto(fullText);
+      resultado.canalDetectado = ca.canalDetectado;
+      if (ca.nroVenta) resultado.nroVenta = ca.nroVenta;
+      if (ca.cliente && !resultado.cliente) resultado.cliente = ca.cliente;
+      if (!resultado.cantidadBultos) resultado.cantidadBultos = ca.cantidadBultos;
+      if (ca.observaciones) resultado.observaciones.push(ca.observaciones);
+      resultado.esLogisticaExterna = true;
+      resultado.detalleTransporte = ca.detalleTransporte;
+      if (ca.origen) resultado.origen = ca.origen;
+      resultado.destino = ca.destino;
     } else if (/FLEXIT|Envio:\s*#/i.test(fullText)) {
       const flx = parsearEtiquetaFlexitDesdeTexto(fullText);
       resultado.canalDetectado = 'WEB';
