@@ -84,27 +84,43 @@ function parsearPreseaDesdeTexto(fullText) {
     canalDetectado = 'WSP';
   else if (obsNorm.includes('MERCADO LIBRE') || obsNorm.includes('MELI')) canalDetectado = 'MELI';
 
-  let sucursalDetectada = null;
-  for (const suc of SUCURSALES_DATA) {
-    if (suc.zona === 'Depósito' || suc.codigo === '630') continue;
-    const nombreBase = normalizarTexto(suc.nombre.split('(')[0].trim());
-    if (nombreBase.length >= 4 && obsNorm.includes(nombreBase)) {
-      sucursalDetectada = suc;
-      break;
-    }
-  }
+  const retiraPorDeposito = /RETIRA\s+(POR|EN)\s+DEPOSITO/i.test(obsNorm);
 
   let origen = null;
   let destino = null;
-  if (sucursalDetectada) {
-    destino = formatSucursalLabel(sucursalDetectada);
-    if (sucursalDetectada.localidad === 'AMBA') origen = '[600] Depósito Garín (AMBA)';
-    else if (sucursalDetectada.localidad === 'Interior')
+
+  if (retiraPorDeposito) {
+    if (obsNorm.includes('GARIN') || localidadTexto.includes('GARIN')) {
+      origen = '[600] Depósito Garín (AMBA)';
+      destino = '[600] Depósito Garín (AMBA)';
+    } else if (obsNorm.includes('TANDIL') || localidadTexto.includes('TANDIL')) {
       origen = '[630] Depo Interior (Tandil) (Interior)';
-    else origen = '[640] Depósito Mar del Plata (Mar del Plata)';
-  } else if (localidadTexto.includes('TANDIL')) {
-    origen = '[630] Depo Interior (Tandil) (Interior)';
-    destino = '[321] Falucho (Tandil) (Interior)';
+      destino = '[630] Depo Interior (Tandil) (Interior)';
+    } else {
+      origen = '[640] Depósito Mar del Plata (Mar del Plata)';
+      destino = '[640] Depósito Mar del Plata (Mar del Plata)';
+    }
+  } else {
+    let sucursalDetectada = null;
+    for (const suc of SUCURSALES_DATA) {
+      if (suc.zona === 'Depósito' || suc.codigo === '630') continue;
+      const nombreBase = normalizarTexto(suc.nombre.split('(')[0].trim());
+      if (nombreBase.length >= 4 && obsNorm.includes(nombreBase)) {
+        sucursalDetectada = suc;
+        break;
+      }
+    }
+
+    if (sucursalDetectada) {
+      destino = formatSucursalLabel(sucursalDetectada);
+      if (sucursalDetectada.localidad === 'AMBA') origen = '[600] Depósito Garín (AMBA)';
+      else if (sucursalDetectada.localidad === 'Interior')
+        origen = '[630] Depo Interior (Tandil) (Interior)';
+      else origen = '[640] Depósito Mar del Plata (Mar del Plata)';
+    } else if (localidadTexto.includes('TANDIL')) {
+      origen = '[630] Depo Interior (Tandil) (Interior)';
+      destino = '[321] Falucho (Tandil) (Interior)';
+    }
   }
 
   return {
@@ -121,18 +137,14 @@ function parsearPreseaDesdeTexto(fullText) {
 }
 
 function parsearEtiquetaAmbaFlexDesdeTexto(fullText) {
-  // OrderExt: #324KKQWYZERG o #324KKQWYZERG(2)
   const orderExtMatch = fullText.match(/OrderExt:\s*(#[A-Z0-9_-]+)/i);
   const nroVenta = orderExtMatch ? orderExtMatch[1].trim() : '';
 
-  // Cantidad de etiquetas/bultos en el PDF
   const bultosCount = (fullText.match(/OrderExt:\s*#/gi) || []).length;
 
-  // Destinatario
   const destMatch = fullText.match(/Destinatario:\s*([^\n]+)/i);
   const cliente = destMatch ? destMatch[1].trim() : '';
 
-  // Dirección y CP
   const dirMatch = fullText.match(/Direcci[oó]n:\s*([^\n]+(?:\n[^\n]+)?)/i);
   const dirRaw = dirMatch ? dirMatch[1].replace(/\s+/g, ' ').trim() : '';
   const direccion = dirRaw.split('CP:')[0].trim();
@@ -146,7 +158,6 @@ function parsearEtiquetaAmbaFlexDesdeTexto(fullText) {
   const puertaPisoMatch = fullText.match(/(Puerta:\s*[^\n]+)/i);
   const puertaPiso = puertaPisoMatch ? puertaPisoMatch[1].trim() : '';
 
-  // Referencia entre calles tras "---"
   const refMatch = fullText.match(/---\s*([^\n]+(?:\n[^\n]+)?)/);
   const referencia = refMatch ? refMatch[1].replace(/\s+/g, ' ').trim() : '';
 
