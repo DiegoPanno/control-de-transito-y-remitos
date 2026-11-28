@@ -55,7 +55,13 @@ export default function App() {
       const res = await fetch(apiUrl);
       const json = await res.json();
       if (json.status === 'ok') {
-        setMovimientos((json.data || []).reverse());
+        const filasValidas = (json.data || []).filter(
+          (row) =>
+            row &&
+            typeof row === 'object' &&
+            (row.ID_Unico || row.Nro_Venta_Web || row.Cliente)
+        );
+        setMovimientos(filasValidas.reverse());
       }
     } catch (err) {
       console.error('Error cargando datos:', err);
@@ -128,6 +134,7 @@ export default function App() {
 
   const filtrados = useMemo(() => {
     return movimientos.filter((m) => {
+      if (!m || typeof m !== 'object') return false;
       if (filtroLocalidad !== 'TODAS') {
         const dest = String(m.Destino || '');
         const orig = String(m.Origen || '');
@@ -150,7 +157,8 @@ export default function App() {
       }
       if (busqueda.trim()) {
         const q = busqueda.toLowerCase();
-        const texto = `${m.Nro_Venta_Web} ${m.Cliente} ${m.Nro_NP_ERP} ${m.Nro_Remito} ${m.Detalle_Producto} ${m.Destino} ${m.Observaciones}`.toLowerCase();
+        const texto =
+          `${m.Nro_Venta_Web || ''} ${m.Cliente || ''} ${m.Nro_NP_ERP || ''} ${m.Nro_Remito || ''} ${m.Detalle_Producto || ''} ${m.Destino || ''} ${m.Observaciones || ''}`.toLowerCase();
         if (!texto.includes(q)) return false;
       }
       return true;
@@ -222,9 +230,9 @@ export default function App() {
                   : 'No hay movimientos registrados con estos filtros. Tocá "+ Nueva Venta / Pedido" para cargar uno.'}
               </div>
             ) : (
-              filtrados.map((item) => (
+              filtrados.map((item, idx) => (
                 <MovimientoCard
-                  key={item.ID_Unico}
+                  key={item.ID_Unico || `${item.Nro_Venta_Web || 'item'}-${idx}`}
                   item={item}
                   esDuplicada={nvsDuplicadas.has(normalizarClaveNV(item.Nro_NP_ERP))}
                   onEditar={(it) => setEditModal(it)}

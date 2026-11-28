@@ -8,6 +8,8 @@ import {
 } from '../utils/formatters';
 
 export default function MovimientoCard({ item, esDuplicada, onEditar, onAccion }) {
+  if (!item || typeof item !== 'object') return null;
+
   const est = ESTADOS_CONFIG[item.Estado] || ESTADOS_CONFIG.PENDIENTE;
   const demorado = esDemorado24hs(item.Fecha_Despacho, item.Estado);
   const destInfo = getSucursalInfo(item.Destino);
@@ -27,7 +29,9 @@ export default function MovimientoCard({ item, esDuplicada, onEditar, onAccion }
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1 flex-1 min-w-[280px]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-base text-slate-900">{item.Nro_Venta_Web}</span>
+            <span className="font-bold text-base text-slate-900">
+              {item.Nro_Venta_Web || 'Sin número de venta'}
+            </span>
             <span
               className={`text-xs font-mono border px-2 py-0.5 rounded ${
                 esDuplicada
@@ -67,19 +71,19 @@ export default function MovimientoCard({ item, esDuplicada, onEditar, onAccion }
           </div>
 
           <p className="text-sm font-medium text-slate-800">
-            Cliente: <span className="font-semibold">{item.Cliente}</span> —{' '}
+            Cliente: <span className="font-semibold">{item.Cliente || 'Sin cliente'}</span> —{' '}
             <span className="text-slate-600">
-              ({item.Cantidad_Bultos} unid.) {item.Detalle_Producto}
+              ({item.Cantidad_Bultos || 1} unid.) {item.Detalle_Producto || ''}
             </span>
           </p>
 
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 pt-1">
             <span>
-              Origen: <strong className="text-slate-700">{item.Origen}</strong>
+              Origen: <strong className="text-slate-700">{item.Origen || '-'}</strong>
             </span>
             <span>→</span>
             <span>
-              Destino: <strong className="text-slate-700">{item.Destino}</strong>
+              Destino: <strong className="text-slate-700">{item.Destino || '-'}</strong>
             </span>
             {destInfo && (destInfo.tel || destInfo.mail) && (
               <span className="text-slate-400">
@@ -92,13 +96,14 @@ export default function MovimientoCard({ item, esDuplicada, onEditar, onAccion }
             {item.Fecha_Carga && <span>Cargado: {formatearFechaVisual(item.Fecha_Carga)}</span>}
             {item.Fecha_Despacho && (
               <span>
-                | Despachado: {formatearFechaVisual(item.Fecha_Despacho)} ({item.Usuario_Despacho})
+                | Despachado: {formatearFechaVisual(item.Fecha_Despacho)} (
+                {item.Usuario_Despacho || '-'})
               </span>
             )}
             {item.Fecha_OK_Llegada && (
               <span className="text-emerald-700 font-medium">
                 | ✓ {logExt.esExterna ? 'Entregado a Transporte' : 'OK Recepción'}:{' '}
-                {formatearFechaVisual(item.Fecha_OK_Llegada)} ({item.Usuario_Recepcion})
+                {formatearFechaVisual(item.Fecha_OK_Llegada)} ({item.Usuario_Recepcion || '-'})
               </span>
             )}
           </div>

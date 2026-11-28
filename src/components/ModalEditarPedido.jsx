@@ -11,7 +11,15 @@ import {
   limpiarTagLogisticaObs,
 } from '../utils/formatters';
 
-export default function ModalEditarPedido({ item, onClose, onGuardar, guardando }) {
+export default function ModalEditarPedido({
+  item,
+  sectorActivo = '',
+  onClose,
+  onGuardar,
+  guardando,
+}) {
+  if (!item || typeof item !== 'object') return null;
+
   const { canal, numero } = separarCanalYNumero(item.Nro_Venta_Web);
   const logExt = extraerInfoLogisticaExterna(item);
 
@@ -20,6 +28,7 @@ export default function ModalEditarPedido({ item, onClose, onGuardar, guardando 
     logExt.esExterna ? 'EXTERNA' : 'PROPIO'
   );
   const [editDetalleTransporte, setEditDetalleTransporte] = useState(logExt.detalle);
+  const [sectorEditor, setSectorEditor] = useState(sectorActivo);
   const [editForm, setEditForm] = useState({
     nroVentaWeb: numero,
     nroNpErp: item.Nro_NP_ERP || '',
@@ -42,7 +51,19 @@ export default function ModalEditarPedido({ item, onClose, onGuardar, guardando 
       editTipoTransporte === 'EXTERNA'
         ? `[Logística Externa${editDetalleTransporte.trim() ? `: ${editDetalleTransporte.trim()}` : ''}]`
         : '';
-    const obsConTransporte = [editForm.observaciones.trim(), tagLogistica]
+
+    const fechaHora = new Date().toLocaleString('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const selloEdicion = sectorEditor.trim()
+      ? `[Editado por ${sectorEditor.trim()} · ${fechaHora}]`
+      : `[Editado · ${fechaHora}]`;
+
+    const obsConTransporte = [editForm.observaciones.trim(), tagLogistica, selloEdicion]
       .filter(Boolean)
       .join(' | ');
 
@@ -65,8 +86,22 @@ export default function ModalEditarPedido({ item, onClose, onGuardar, guardando 
         <div>
           <h2 className="text-lg font-bold text-slate-900">Editar Datos del Registro</h2>
           <p className="text-xs text-slate-500">
-            Podés cambiar el canal, números, destino o indicar si salió por logística tercerizada.
+            Quedará asentado en observaciones qué sector o sucursal realizó la modificación.
           </p>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">
+            Sector o Sucursal que edita *
+          </label>
+          <input
+            required
+            type="text"
+            placeholder="Ej: E-commerce / Depósito Garín / Sucursal Alberti"
+            value={sectorEditor}
+            onChange={(e) => setSectorEditor(e.target.value)}
+            className="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-amber-50/40"
+          />
         </div>
 
         <div className="grid grid-cols-12 gap-3">
@@ -156,7 +191,7 @@ export default function ModalEditarPedido({ item, onClose, onGuardar, guardando 
               </label>
               <input
                 type="text"
-                placeholder="Ej: FLEXIT / Via Cargo / Andreani"
+                placeholder="Ej: FLEXIT / AMBAFLEX / CORREO ARGENTINO"
                 value={editDetalleTransporte}
                 onChange={(e) => setEditDetalleTransporte(e.target.value)}
                 className="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white"
