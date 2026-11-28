@@ -133,6 +133,7 @@ function parsearPreseaDesdeTexto(fullText) {
     canalDetectado,
     origen,
     destino,
+    retiraEnDeposito: retiraPorDeposito,
   };
 }
 
@@ -289,6 +290,7 @@ export async function procesarArchivosPdf(fileList) {
     detalleTransporte: '',
     origen: null,
     destino: null,
+    retiraEnDeposito: false,
   };
 
   for (const file of fileList) {
@@ -305,6 +307,7 @@ export async function procesarArchivosPdf(fileList) {
       if (!resultado.canalDetectado) resultado.canalDetectado = nv.canalDetectado;
       if (!resultado.origen && nv.origen) resultado.origen = nv.origen;
       if (!resultado.destino && nv.destino) resultado.destino = nv.destino;
+      if (nv.retiraEnDeposito) resultado.retiraEnDeposito = true;
     } else if (/OrderExt:|Flex\s*-\s*Residencial|Garin/i.test(fullText)) {
       const af = parsearEtiquetaAmbaFlexDesdeTexto(fullText);
       resultado.canalDetectado = 'WEB';
