@@ -1,8 +1,12 @@
 import React from 'react';
 import { ESTADOS_CONFIG } from '../data/sucursales';
-import { formatearFechaVisual, extraerInfoLogisticaExterna } from '../utils/formatters';
+import {
+  formatearFechaVisual,
+  extraerInfoLogisticaExterna,
+  normalizarClaveNV,
+} from '../utils/formatters';
 
-export default function RegistroTable({ filtrados, onEditar }) {
+export default function RegistroTable({ filtrados, nvsDuplicadas, onEditar }) {
   return (
     <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-x-auto">
       <table className="w-full text-left border-collapse text-xs">
@@ -33,16 +37,28 @@ export default function RegistroTable({ filtrados, onEditar }) {
             filtrados.map((item) => {
               const est = ESTADOS_CONFIG[item.Estado] || ESTADOS_CONFIG.PENDIENTE;
               const logExt = extraerInfoLogisticaExterna(item);
+              const esDuplicada = nvsDuplicadas?.has(normalizarClaveNV(item.Nro_NP_ERP));
+
               return (
-                <tr key={item.ID_Unico} className="hover:bg-slate-50">
+                <tr
+                  key={item.ID_Unico}
+                  className={esDuplicada ? 'bg-red-50/70 hover:bg-red-50' : 'hover:bg-slate-50'}
+                >
                   <td className="py-2.5 px-3 whitespace-nowrap text-slate-500">
                     {formatearFechaVisual(item.Fecha_Carga)}
                   </td>
                   <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
                     {item.Nro_Venta_Web}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">
-                    {item.Nro_NP_ERP || '-'}
+                  <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                    <span className={esDuplicada ? 'text-red-700 font-bold' : 'text-slate-700'}>
+                      {item.Nro_NP_ERP || '-'}
+                    </span>
+                    {esDuplicada && (
+                      <span className="ml-1.5 text-[10px] font-bold bg-red-600 text-white px-1.5 py-0.5 rounded">
+                        DUPLICADA
+                      </span>
+                    )}
                   </td>
                   <td className="py-2.5 px-3 font-medium text-slate-800">{item.Cliente}</td>
                   <td className="py-2.5 px-3 max-w-[200px] truncate" title={item.Detalle_Producto}>

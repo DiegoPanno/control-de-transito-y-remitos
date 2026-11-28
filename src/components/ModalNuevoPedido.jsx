@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   CANALES_VENTA,
   SUCURSALES_DATA,
   DESTINO_DOMICILIO,
+  ESTADOS_CONFIG,
   formatSucursalLabel,
 } from '../data/sucursales';
 import { procesarArchivosPdf } from '../utils/pdfParsers';
+import { normalizarClaveNV, formatearFechaVisual } from '../utils/formatters';
 
-export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
+export default function ModalNuevoPedido({ onClose, onGuardar, guardando, movimientos = [] }) {
   const [leyendoPdf, setLeyendoPdf] = useState(false);
   const [archivosLeidos, setArchivosLeidos] = useState([]);
   const [canalVenta, setCanalVenta] = useState('WEB');
@@ -24,6 +26,25 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
     destino: '[804] Alberti (Mar del Plata)',
     observaciones: '',
   });
+
+  // Busca en tiempo real si la NV o el N° de Venta ya existen
+  const duplicadosDetectados = useMemo(() => {
+    const claveNvActual = normalizarClaveNV(form.nroNpErp);
+    const nroVentaActual = form.nroVentaWeb.trim().toUpperCase();
+
+    return movimientos.filter((m) => {
+      const claveNvExistente = normalizarClaveNV(m.Nro_NP_ERP);
+      const coincideNV = claveNvActual && claveNvExistente && claveNvActual === claveNvExistente;
+
+      const ventaExistente = String(m.Nro_Venta_Web || '').toUpperCase();
+      const coincideVenta =
+        nroVentaActual.length >= 4 &&
+        !nroVentaActual.startsWith('S/N') &&
+        ventaExistente.includes(nroVentaActual);
+
+      return coincideNV || coincideVenta;
+    });
+  }, [form.nroNpErp, form.nroVentaWeb, movimientos]);
 
   const handleFiles = async (fileList) => {
     if (!fileList || fileList.length === 0) return;
@@ -62,6 +83,18 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    if (duplicadosDetectados.length > 0) {
+      const primero = duplicadosDetectados[0];
+      const confirmar = window.confirm(
+        `⚠ ATENCIÓN: Ya existe ${duplicadosDetectados.length} registro(s) con esta Nota de Venta o N° de Venta:\n\n` +
+          `• ${primero.Nro_Venta_Web} | NV: ${primero.Nro_NP_ERP || 'S/N'} | Cliente: ${primero.Cliente}\n` +
+          `• Estado actual: ${(ESTADOS_CONFIG[primero.Estado]?.label || primero.Estado)} (${primero.Destino})\n\n` +
+          `¿Estás seguro de que querés cargarlo igual como un nuevo registro?`
+      );
+      if (!confirmar) return;
+    }
+
     const refCompleta = form.nroVentaWeb.trim()
       ? `${canalVenta}: ${form.nroVentaWeb.trim()}`
       : `${canalVenta}: S/N`;
@@ -122,6 +155,35 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
           </p>
         </label>
 
+        {/* ALERTA DE NOTA DE VENTA / VENTA REPETIDA */}
+        {duplicadosDetectados.length > 0 && (
+          <div className="bg-red-50 border-2 border-red-400 rounded-lg p-3 space-y-1.5">
+            <p className="text-xs font-bold text-red-800 flex items-center gap-1.5">
+              <span>🚨 ALERTA: NOTA DE VENTA O PEDIDO REPETIDO</span>
+            </p>
+            <p className="text-[11px] text-red-700">
+              Ya existe {duplicadosDetectados.length === 1 ? 'un registro cargado' : `${duplicadosDetectados.length} registros cargados`} con este mismo número:
+            </p>
+            <div className="space-y-1 pt-1">
+              {duplicadosDetectados.map((dup) => (
+                <div
+                  key={dup.ID_Unico}
+                  className="bg-white border border-red-200 rounded px-2.5 py-1.5 text-[11px] text-slate-800"
+                >
+                  <div className="font-semibold text-red-900">
+                    {dup.Nro_Venta_Web} — NV: {dup.Nro_NP_ERP || 'S/N'} — {dup.Cliente}
+                  </div>
+                  <div className="text-slate-600">
+                    Estado:{' '}
+                    <strong>{ESTADOS_CONFIG[dup.Estado]?.label || dup.Estado}</strong> | Destino:{' '}
+                    {dup.Destino} | Cargado: {formatearFechaVisual(dup.Fecha_Carga)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-4">
             <label className="block text-xs font-semibold text-slate-600 mb-1">Canal Venta *</label>
@@ -159,7 +221,11 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
               placeholder="00111-00002172"
               value={form.nroNpErp}
               onChange={(e) => setForm({ ...form, nroNpErp: e.target.value })}
-              className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
+              className={`w-full border rounded px-3 py-2 text-sm ${
+                duplicadosDetectados.length > 0
+                  ? 'border-red-500 bg-red-50/40 font-semibold text-red-900'
+                  : 'border-slate-300'
+              }`}
             />
           </div>
         </div>
@@ -203,7 +269,6 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
           </div>
         </div>
 
-        {/* Selector rápido de Transporte Propio vs Logística Tercerizada */}
         <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -322,9 +387,17 @@ export default function ModalNuevoPedido({ onClose, onGuardar, guardando }) {
           <button
             type="submit"
             disabled={guardando}
-            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-4 py-2 rounded text-sm"
+            className={`font-semibold px-4 py-2 rounded text-sm ${
+              duplicadosDetectados.length > 0
+                ? 'bg-red-600 hover:bg-red-700 text-white'
+                : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+            }`}
           >
-            {guardando ? 'Guardando...' : 'Guardar Pedido'}
+            {guardando
+              ? 'Guardando...'
+              : duplicadosDetectados.length > 0
+              ? 'Guardar de todas formas'
+              : 'Guardar Pedido'}
           </button>
         </div>
       </form>

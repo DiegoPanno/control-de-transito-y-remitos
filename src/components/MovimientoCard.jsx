@@ -7,7 +7,7 @@ import {
   extraerInfoLogisticaExterna,
 } from '../utils/formatters';
 
-export default function MovimientoCard({ item, onEditar, onAccion }) {
+export default function MovimientoCard({ item, esDuplicada, onEditar, onAccion }) {
   const est = ESTADOS_CONFIG[item.Estado] || ESTADOS_CONFIG.PENDIENTE;
   const demorado = esDemorado24hs(item.Fecha_Despacho, item.Estado);
   const destInfo = getSucursalInfo(item.Destino);
@@ -21,16 +21,27 @@ export default function MovimientoCard({ item, onEditar, onAccion }) {
   return (
     <div
       className={`bg-white rounded-lg shadow-sm border p-4 transition ${
-        demorado ? 'border-red-400 ring-1 ring-red-200' : 'border-slate-200'
+        esDuplicada || demorado ? 'border-red-400 ring-1 ring-red-200' : 'border-slate-200'
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1 flex-1 min-w-[280px]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-base text-slate-900">{item.Nro_Venta_Web}</span>
-            <span className="text-xs font-mono bg-slate-100 border border-slate-300 px-2 py-0.5 rounded">
+            <span
+              className={`text-xs font-mono border px-2 py-0.5 rounded ${
+                esDuplicada
+                  ? 'bg-red-100 text-red-900 border-red-400 font-bold'
+                  : 'bg-slate-100 border-slate-300'
+              }`}
+            >
               NV: {item.Nro_NP_ERP || 'Pendiente'}
             </span>
+            {esDuplicada && (
+              <span className="text-xs font-bold bg-red-600 text-white px-2 py-0.5 rounded">
+                ⚠ NV DUPLICADA
+              </span>
+            )}
             {item.Nro_Remito ? (
               <span className="text-xs font-mono bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded font-semibold">
                 Remito: {item.Nro_Remito}

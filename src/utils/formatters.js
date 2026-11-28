@@ -35,6 +35,28 @@ export function normalizarTexto(str) {
     .toUpperCase();
 }
 
+// Normaliza NV para comparar (ej: "00111-00002199" y "111-2199" dan la misma clave)
+export function normalizarClaveNV(nvStr) {
+  const limpio = String(nvStr || '').trim().toUpperCase();
+  if (!limpio || limpio === 'PENDIENTE' || limpio === '-') return '';
+  return limpio.replace(/\b0+(\d+)/g, '$1').replace(/\s+/g, '');
+}
+
+// Devuelve un Set con todas las claves de NV que aparecen más de 1 vez
+export function obtenerNvsDuplicadasSet(movimientos) {
+  const conteo = {};
+  for (const m of movimientos) {
+    const clave = normalizarClaveNV(m.Nro_NP_ERP);
+    if (!clave) continue;
+    conteo[clave] = (conteo[clave] || 0) + 1;
+  }
+  const duplicadas = new Set();
+  Object.entries(conteo).forEach(([clave, cant]) => {
+    if (cant > 1) duplicadas.add(clave);
+  });
+  return duplicadas;
+}
+
 export function separarCanalYNumero(nroVentaWebStr) {
   const str = String(nroVentaWebStr || '').trim();
   const match = str.match(/^(WEB|BAPRO|TEL|WSP|MELI):\s*(.*)$/i);
@@ -53,7 +75,11 @@ export function extraerInfoLogisticaExterna(item) {
   if (matchTag) {
     return { esExterna: true, detalle: (matchTag[1] || '').trim() };
   }
-  if (/log[ií]stica externa|flexit|expreso|andreani|via cargo|cruz del sur|oca|correo|comisionista/i.test(obs + ' ' + usr)) {
+  if (
+    /log[ií]stica externa|flexit|expreso|andreani|via cargo|cruz del sur|oca|correo|comisionista/i.test(
+      obs + ' ' + usr
+    )
+  ) {
     return { esExterna: true, detalle: '' };
   }
   return { esExterna: false, detalle: '' };

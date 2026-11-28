@@ -4,6 +4,8 @@ import {
   esDemorado24hs,
   extraerInfoLogisticaExterna,
   exportarMovimientosCSV,
+  obtenerNvsDuplicadasSet,
+  normalizarClaveNV,
 } from './utils/formatters';
 import Header from './components/Header';
 import KpiCards from './components/KpiCards';
@@ -115,6 +117,8 @@ export default function App() {
     }
   };
 
+  const nvsDuplicadas = useMemo(() => obtenerNvsDuplicadasSet(movimientos), [movimientos]);
+
   const filtrados = useMemo(() => {
     return movimientos.filter((m) => {
       if (filtroLocalidad !== 'TODAS') {
@@ -190,6 +194,16 @@ export default function App() {
           onExportarCSV={() => exportarMovimientosCSV(filtrados)}
         />
 
+        {nvsDuplicadas.size > 0 && (
+          <div className="bg-red-50 border border-red-300 text-red-800 px-4 py-2.5 rounded-lg text-xs flex items-center justify-between">
+            <span>
+              <strong>⚠ Atención:</strong> Se detectaron{' '}
+              <strong>{nvsDuplicadas.size} Nota(s) de Venta repetida(s)</strong> en el sistema
+              (marcadas en rojo). Revisalas para evitar doble despacho.
+            </span>
+          </div>
+        )}
+
         {vista === 'TARJETAS' ? (
           <div className="space-y-3">
             {filtrados.length === 0 ? (
@@ -203,6 +217,7 @@ export default function App() {
                 <MovimientoCard
                   key={item.ID_Unico}
                   item={item}
+                  esDuplicada={nvsDuplicadas.has(normalizarClaveNV(item.Nro_NP_ERP))}
                   onEditar={(it) => setEditModal(it)}
                   onAccion={(it, nuevoEstado) => setAccionModal({ item: it, nuevoEstado })}
                 />
@@ -210,12 +225,17 @@ export default function App() {
             )}
           </div>
         ) : (
-          <RegistroTable filtrados={filtrados} onEditar={(it) => setEditModal(it)} />
+          <RegistroTable
+            filtrados={filtrados}
+            nvsDuplicadas={nvsDuplicadas}
+            onEditar={(it) => setEditModal(it)}
+          />
         )}
       </main>
 
       {modalNuevo && (
         <ModalNuevoPedido
+          movimientos={movimientos}
           onClose={() => setModalNuevo(false)}
           onGuardar={handleCrearPedido}
           guardando={guardando}
