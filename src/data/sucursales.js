@@ -17,7 +17,7 @@ export const SUCURSALES_DATA = [
   { codigo: '600', localidad: 'AMBA', zona: 'Depósito', nombre: 'Depósito Garín', mail: '', tel: '' },
   { codigo: '630', localidad: 'Interior', zona: 'Tandil', nombre: 'Depo Interior (Tandil)', mail: 'logistica.interior@ingacot.com.ar', tel: '249 436-3006' },
 
-  // Mar del Plata
+  // Mar del Plata - Pinturerías Ámbito
   { codigo: '809', localidad: 'Mar del Plata', zona: 'Sur', nombre: 'Mario Bravo', mail: 'mariobravo@pintureriasambito.com', tel: '223 683-3613' },
   { codigo: '802', localidad: 'Mar del Plata', zona: 'Sur', nombre: 'Edison', mail: 'edison@pintureriasambito.com', tel: '223 582-3878' },
   { codigo: '823', localidad: 'Mar del Plata', zona: 'Sur', nombre: 'Puerto', mail: 'puerto@pintureriasambito.com', tel: '223 582-3880' },
@@ -32,6 +32,17 @@ export const SUCURSALES_DATA = [
   { codigo: '808', localidad: 'Mar del Plata', zona: 'Norte', nombre: 'Tejedor', mail: 'sucursal.tejedor@pintureriasambito.com', tel: '223 582-3882' },
   { codigo: '814', localidad: 'Mar del Plata', zona: 'Norte', nombre: 'Profesional (Malvinas)', mail: 'sucursal.malvinas@ingacot.com.ar', tel: '223 680-2516' },
   { codigo: '829', localidad: 'Mar del Plata', zona: 'Norte', nombre: 'Miramar', mail: 'miramar@pintureriasambito.com', tel: '229 152-7213' },
+
+  // Mar del Plata - Pinturerías del Centro
+  { codigo: 'PDC-1', localidad: 'Mar del Plata', zona: 'Norte', nombre: 'Constitución (Centro)', mail: 'sucursal.constitucion@ingacot.com.ar', tel: '223 680-2511' },
+  { codigo: 'PDC-2', localidad: 'Mar del Plata', zona: 'Centro', nombre: '180 (Centro)', mail: 'sucursal.180@ingacot.com.ar', tel: '223 680-2514' },
+  { codigo: 'PDC-3', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'Dorrego (Centro)', mail: 'sucursal.dorrego@ingacot.com.ar', tel: '223 447-1097' },
+  { codigo: 'PDC-4', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'San Juan (Centro)', mail: 'sucursal.sanjuan@ingacot.com.ar', tel: '223 680-2502' },
+  { codigo: 'PDC-5', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'Luro (Centro)', mail: 'sucursal.luro@ingacot.com.ar', tel: '223 449-7934' },
+  { codigo: 'PDC-6', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'Catamarca (Centro)', mail: 'sucursal.catamarca@ingacot.com.ar', tel: '223 680-2509' },
+  { codigo: 'PDC-7', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'Juan B Justo (Centro)', mail: 'sucursal.jbjusto@ingacot.com.ar', tel: '223 680-2503' },
+  { codigo: 'PDC-8', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'Peña (Centro)', mail: 'sucursal.pena@ingacot.com.ar', tel: '223 530-2728' },
+  { codigo: 'PDC-9', localidad: 'Mar del Plata', zona: 'Centro', nombre: 'Bouchard (Centro)', mail: 'sucursal.bouchard@ingacot.com.ar', tel: '223 575-5456' },
 
   // AMBA
   { codigo: '254', localidad: 'AMBA', zona: 'CABA', nombre: 'Flores', mail: 'sucursal.flores@ingacot.com.ar', tel: '11 2792-0869' },
