@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { extraerInfoLogisticaExterna } from '../utils/formatters';
 
-export default function ModalAccionEstado({ accionModal, onClose, onConfirmar, guardando }) {
+export default function ModalAccionEstado({
+  accionModal,
+  sectorActivo = '',
+  onClose,
+  onConfirmar,
+  guardando,
+}) {
   const { item, nuevoEstado } = accionModal;
   const logExt = extraerInfoLogisticaExterna(item);
 
   const [nroRemitoInput, setNroRemitoInput] = useState(item.Nro_Remito || '');
-  const [usuarioInput, setUsuarioInput] = useState('');
+  const [usuarioInput, setUsuarioInput] = useState(sectorActivo);
   const [tipoTransporte, setTipoTransporte] = useState(logExt.esExterna ? 'EXTERNA' : 'PROPIO');
   const [detalleTransporte, setDetalleTransporte] = useState(logExt.detalle);
   const [obsInput, setObsInput] = useState('');
@@ -99,7 +105,7 @@ export default function ModalAccionEstado({ accionModal, onClose, onConfirmar, g
                 <input
                   required
                   type="text"
-                  placeholder="Ej: FLEXIT / Via Cargo / Andreani"
+                  placeholder="Ej: FLEXIT / AMBAFLEX / CORREO ARGENTINO"
                   value={detalleTransporte}
                   onChange={(e) => setDetalleTransporte(e.target.value)}
                   className="w-full border border-indigo-300 bg-indigo-50/40 rounded px-3 py-2 text-sm"
@@ -111,12 +117,12 @@ export default function ModalAccionEstado({ accionModal, onClose, onConfirmar, g
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1">
-            Tu Nombre / Responsable *
+            Sector o Sucursal Responsable *
           </label>
           <input
             required
             type="text"
-            placeholder="Ej: Lucas / Gabriela"
+            placeholder="Ej: Depósito MDP / Sucursal Alberti"
             value={usuarioInput}
             onChange={(e) => setUsuarioInput(e.target.value)}
             className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
@@ -129,7 +135,7 @@ export default function ModalAccionEstado({ accionModal, onClose, onConfirmar, g
           </label>
           <input
             type="text"
-            placeholder="Ej: Retiró chofer de Flexit 4 latas de 20L"
+            placeholder="Ej: Retiró chofer de AmbaFlex 4 latas de 20L"
             value={obsInput}
             onChange={(e) => setObsInput(e.target.value)}
             className="w-full border border-slate-300 rounded px-3 py-2 text-sm"

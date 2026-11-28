@@ -20,6 +20,9 @@ export default function App() {
   const [apiUrl, setApiUrl] = useState(
     () => localStorage.getItem('ambito_gas_url') || DEFAULT_API_URL
   );
+  const [sectorActivo, setSectorActivo] = useState(
+    () => localStorage.getItem('ambito_sector_activo') || 'E-commerce'
+  );
   const [mostrarConfig, setMostrarConfig] = useState(false);
   const [vista, setVista] = useState('TARJETAS');
   const [movimientos, setMovimientos] = useState([]);
@@ -41,6 +44,10 @@ export default function App() {
   useEffect(() => {
     document.title = 'Control de Tránsito y Remitos | Pinturerías Ámbito';
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem('ambito_sector_activo', sectorActivo);
+  }, [sectorActivo]);
 
   const cargarDatos = async () => {
     setCargando(true);
@@ -166,6 +173,8 @@ export default function App() {
         setVista={setVista}
         setFiltroEstado={setFiltroEstado}
         totalMovimientos={movimientos.length}
+        sectorActivo={sectorActivo}
+        setSectorActivo={setSectorActivo}
         mostrarConfig={mostrarConfig}
         setMostrarConfig={setMostrarConfig}
         apiUrl={apiUrl}
@@ -245,6 +254,7 @@ export default function App() {
       {editModal && (
         <ModalEditarPedido
           item={editModal}
+          sectorActivo={sectorActivo}
           onClose={() => setEditModal(null)}
           onGuardar={handleGuardarEdicion}
           guardando={guardando}
@@ -254,6 +264,7 @@ export default function App() {
       {accionModal && (
         <ModalAccionEstado
           accionModal={accionModal}
+          sectorActivo={sectorActivo}
           onClose={() => setAccionModal(null)}
           onConfirmar={handleActualizarEstado}
           guardando={guardando}
