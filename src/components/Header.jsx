@@ -16,11 +16,6 @@ export default function Header({
   totalMovimientos,
   sectorActivo,
   setSectorActivo,
-  mostrarConfig,
-  setMostrarConfig,
-  apiUrl,
-  setApiUrl,
-  guardarUrlApi,
   cargarDatos,
   cargando,
   abrirNuevoModal,
@@ -44,14 +39,9 @@ export default function Header({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setMostrarConfig(!mostrarConfig)}
-            className="text-xs px-2.5 py-1.5 rounded-md border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 font-medium hover:bg-emerald-900/50 transition"
-            title="Configurar URL de Google Apps Script"
-          >
+          <span className="text-xs px-2.5 py-1.5 rounded-md border border-emerald-500/40 bg-emerald-950/50 text-emerald-300 font-medium">
             ● Sheets OK
-          </button>
+          </span>
           <button
             type="button"
             onClick={cargarDatos}
@@ -130,29 +120,6 @@ export default function Header({
           </div>
         </div>
       </div>
-
-      {mostrarConfig && (
-        <form
-          onSubmit={guardarUrlApi}
-          className="bg-slate-800 border-t border-slate-700 px-4 py-3 max-w-7xl mx-auto flex flex-wrap items-center gap-3"
-        >
-          <label className="text-xs text-slate-300 font-medium">
-            URL Web App Google Apps Script (/exec):
-          </label>
-          <input
-            type="url"
-            value={apiUrl}
-            onChange={(e) => setApiUrl(e.target.value)}
-            className="flex-1 min-w-[280px] bg-slate-900 border border-slate-600 rounded px-3 py-1.5 text-xs text-white"
-          />
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-1.5 rounded"
-          >
-            Guardar Conexión
-          </button>
-        </form>
-      )}
     </header>
   );
 }
