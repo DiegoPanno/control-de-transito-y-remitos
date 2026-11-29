@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { DEFAULT_API_URL } from './data/sucursales';
 import {
@@ -32,7 +33,7 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-6">
+        <div className="min-h-screen bg-slate-200 flex items-center justify-center p-6">
           <div className="bg-white border border-red-300 rounded-xl max-w-lg w-full p-6 space-y-4 shadow">
             <h2 className="text-base font-bold text-red-700">
               Se produjo un error de renderizado
@@ -250,7 +251,7 @@ export default function App() {
         setModalNuevo(false);
       }}
     >
-      <div className="min-h-screen bg-slate-100 text-slate-800">
+      <div className="min-h-screen flex flex-col bg-slate-200/85 text-slate-800">
         <Header
           vista={vista}
           setVista={setVista}
@@ -268,7 +269,7 @@ export default function App() {
           abrirNuevoModal={() => setModalNuevo(true)}
         />
 
-        <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
           <KpiCards kpis={kpis} />
 
           <FilterBar
@@ -300,7 +301,7 @@ export default function App() {
           {vista === 'TARJETAS' ? (
             <div className="space-y-3">
               {filtrados.length === 0 ? (
-                <div className="bg-white p-10 rounded-lg border border-slate-200 text-center text-slate-500 text-sm">
+                <div className="bg-white p-10 rounded-lg border border-slate-300/80 text-center text-slate-500 text-sm shadow-sm">
                   {cargando
                     ? 'Cargando movimientos desde Google Sheets...'
                     : 'No hay movimientos registrados con estos filtros. Tocá "+ Nueva Venta / Pedido" para cargar uno.'}
@@ -329,6 +330,18 @@ export default function App() {
             />
           )}
         </main>
+
+        <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 mt-10">
+          <div className="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>
+              Pinturerías Ámbito · Sistema de Control de Tránsito y Remitos
+            </span>
+            <span className="text-slate-300 font-medium">
+              Copyright © {new Date().getFullYear()}{' '}
+              <strong className="text-amber-400">Diego Panno</strong> 
+            </span>
+          </div>
+        </footer>
 
         {modalNuevo && (
           <ModalNuevoPedido
